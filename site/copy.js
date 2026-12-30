@@ -4,6 +4,8 @@ export const copy = {
   en: {
     name: 'Alpacon status',
     upTitle: 'Alpacon is up and running',
+    plannedTitle: 'Planned maintenance in progress',
+    partialTitle: "We can't check part of Alpacon right now",
     unknownTitle: "We can't check Alpacon right now",
     unknownLine: "Our checks have stopped, so we don't know Alpacon's current state.",
     rest: 'Everything else is working.',
@@ -43,6 +45,8 @@ export const copy = {
   ko: {
     name: 'Alpacon 서비스 상태',
     upTitle: 'Alpacon은 정상입니다',
+    plannedTitle: '예정된 점검을 진행하고 있습니다',
+    partialTitle: '일부 상태를 확인하지 못하고 있습니다',
     unknownTitle: '지금 상태를 확인하지 못하고 있습니다',
     unknownLine: '저희 확인 작업이 멈춘 것이며, Alpacon의 상태는 알 수 없습니다.',
     rest: '다른 기능은 정상입니다.',
@@ -83,17 +87,6 @@ export const copy = {
   },
 };
 
-const pendingTitles = {
-  en: {
-    planned: 'Planned maintenance in progress',
-    partial: "We can't check part of Alpacon right now",
-  },
-  ko: {
-    planned: '예정된 점검을 진행하고 있습니다',
-    partial: '일부 상태를 확인하지 못하고 있습니다',
-  },
-};
-
 export const regionOf = (id) => groups.findIndex((group) => group.includes(id));
 export function itemName(id, lang, sentence = false) {
   const region = regionOf(id);
@@ -113,7 +106,7 @@ export function outageSubject(down, lang) {
 }
 export function heading({ title, down }, lang) {
   const t = copy[lang];
-  if (title !== 'down') return pendingTitles[lang][title] ?? t[title + 'Title'];
+  if (title !== 'down') return t[title + 'Title'];
   if (new Set(down.map(regionOf)).size > 1) return t.multiple;
   const subject = outageSubject(down, lang);
   return lang === 'en' ? 'Outage: ' + subject : subject + '에 장애가 발생했습니다';
