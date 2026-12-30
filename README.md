@@ -2,7 +2,11 @@
 
 [Alpacon status](https://status.alpacax.com) shows current availability in Asia Pacific (AP1), the United States (US1) and across all regions. Choose English or Korean, or link directly with `?lang=en` or `?lang=ko`. Times and calendar days use UTC.
 
-The page refreshes every minute and when you return to the tab. Missing, invalid or stale checks leave measured availability unknown. If the status feed has never loaded, the page says that history is unavailable. Later failures leave the last measured history visible. If notices fail to load, the page keeps the last notices it read during this visit. Until it reads them for the first time, it cannot give an all-clear. An outage outside an announced window takes priority over maintenance. Select a day in the last 90 days to see times, downtime and gaps in coverage. Use Tab to reach each row and the arrow keys to move between days. On a phone, select a day and use the previous and next buttons. Totals show the first measured date until all 90 days have measurements. They list unchecked time and planned downtime separately.
+The page refreshes every minute and when you return to the tab. Missing, invalid or stale checks leave measured availability unknown. If the status feed has never loaded, the page says that history is unavailable. Later failures leave the last measured history visible.
+
+If a notice refresh fails, the page keeps the last notices it read during this visit and shows when it loaded them. The headline uses notices for up to five minutes after a successful load. If the list is older or has never loaded, the page cannot give an all-clear or say that everything else is working.
+
+An outage outside an announced window takes priority over maintenance. Select a day in the last 90 days to see times, downtime and gaps in coverage. Use Tab to reach each row and the arrow keys to move between days. On a phone, select a day and use the previous and next buttons. Totals show the first measured date until all 90 days have measurements. They list unchecked time and planned downtime separately.
 
 ## Posting notices
 
@@ -62,12 +66,14 @@ Add `--shots` to the last command to capture the example screens. For a local se
 
 ## Publishing and rollback
 
-Before merging, set the repository variable `STATUS_URL` to the public feed URL and add `components:` to issues #18, #17 and #14. List only the services the original work affected.
+Before merging, create the `outage` label in `alpacax/alpacon-status`. Set the repository variable `STATUS_URL` to the public feed URL in both `alpacax/alpacon-status` and `alpacax/alpacon-status-dev`.
 
-After merging, dispatch **Preview status** in `alpacax/alpacon-status-dev` with `ref=master` before deleting `feat/status-page`. The preview restores the selected ref on each site rebuild.
+Add `components:` to #18, #17 and #14 before merging. List only the services the original work affected. Updating #17 and #14 is a one-time exception to the rule against adding services after maintenance ends. Both windows predate the first measurements.
+
+GitHub deletes the branch on merge. Immediately after merging, dispatch **Preview status** in `alpacax/alpacon-status-dev` with `ref=master`. The preview restores the selected ref on each site rebuild.
 
 Publish status rebuilds the site on changes to labeled notices, removal of a notice label, page changes on `master` and manual dispatch. It replaces the contents of `gh-pages`. The original Upptime records remain in `history/`.
 
 If only **Report skipped notices** fails, the workflow has already published the page with the valid notices. Find the issue numbers in the build log, fix those notices and save the issues to rebuild.
 
-If the new page does not come up, revert the pull request immediately. Once the revert reaches `master`, run **Uptime CI** and wait for the old checks to finish. Then run **Static Site CI** and verify the restored site at the custom domain.
+If the new page fails to load or shows the wrong status, revert the pull request immediately. Once the revert reaches `master`, run **Uptime CI** and wait for the old checks to finish. Then run **Static Site CI** and verify the restored site at the custom domain.

@@ -21,8 +21,6 @@ def example(name="up"):
 def render(
     page, data, lang="en", fail=False, age=0, fail_notices=False, after_read=False
 ):
-    now = datetime.fromisoformat(data["now"])
-    clock = format_datetime(now, usegmt=True)
     page.unroute("**/*")
     requests = []
     weight = 0
@@ -35,8 +33,9 @@ def render(
         if url == STATUS:
             if fail:
                 return route.abort()
+            now = datetime.fromisoformat(data["now"])
             headers = {
-                "Date": clock,
+                "Date": format_datetime(now, usegmt=True),
                 "Age": str(age),
                 "Access-Control-Allow-Origin": "*",
                 "Access-Control-Expose-Headers": "Date, Age",
@@ -71,7 +70,8 @@ def render(
         assert page.locator('.bars button[tabindex="0"]').count() == 11
         assert page.locator(".bars button").count() == 990
     if after_read:
-        assert page.inner_text("article h3") == data["notices"][0]["title"]
+        if data["notices"]:
+            assert page.inner_text("article h3") == data["notices"][0]["title"]
         page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
         page.wait_for_selector(".notices > p")
     page.evaluate("document.fonts.ready")
@@ -193,6 +193,7 @@ def check(page):
     )
     check_notices(page)
     check_incidents(page)
+    check_notice_age(page)
     check_korean_outage_wrap(page)
     check_history_recovery(page)
     check_totals(page)
@@ -296,6 +297,56 @@ def check_incidents(page):
     render(page, data)
     assert "can't load maintenance" in page.inner_text("#announcements")
     assert "since 05:47 UTC" in page.inner_text("article")
+
+
+def check_notice_age(page):
+    data = example()
+    data["now"] = data["status"]["checked_at"] = "2027-01-14T06:02:00Z"
+    _, requests = render(page, data, fail_notices=True, after_read=True)
+    data["now"] = data["status"]["checked_at"] = "2027-01-14T06:06:58Z"
+    page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
+    page.locator("#checked").filter(has_text="06:06 UTC").wait_for()
+    assert page.inner_text("h1") == "Alpacon is up and running"
+    page.locator("h1").filter(
+        has_text="We can't check part of Alpacon right now"
+    ).wait_for()
+    assert requests.count(ORIGIN + "/next/notices.json") == 3
+    assert page.inner_text(".notices > p").endswith(
+        "Last loaded January 14, 2027, 06:02 UTC."
+    )
+    page.route("**/notices.json", lambda route: route.fulfill(json=[]))
+    page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
+    page.wait_for_selector(".notices", state="detached")
+    assert page.inner_text("h1") == "Alpacon is up and running"
+
+    for lang in ["en", "ko"]:
+        stale_notice(page, lang)
+
+
+def stale_notice(page, lang):
+    data = example("incident")
+    data["now"] = "2027-01-14T06:01:00Z"
+    data["status"]["checked_at"] = "2027-01-14T06:02:00Z"
+    weight, _ = render(page, data, lang, age=60, fail_notices=True, after_read=True)
+    data["now"] = "2027-01-14T06:07:00Z"
+    data["status"]["checked_at"] = "2027-01-14T06:08:00Z"
+    page.evaluate('document.dispatchEvent(new Event("visibilitychange"))')
+    page.locator("#checked").filter(has_text="06:08 UTC").wait_for()
+    assert page.inner_text("h1") == (
+        "일부 상태를 확인하지 못하고 있습니다"
+        if lang == "ko"
+        else "We can't check part of Alpacon right now"
+    )
+    assert page.inner_text(".notices > p") == (
+        "지금은 점검과 장애 공지를 불러올 수 없습니다. 마지막으로 불러온 시각은 1월 14일 06:02 UTC입니다."
+        if lang == "ko"
+        else "We can't load maintenance and outage notices right now. Last loaded January 14, 2027, 06:02 UTC."
+    )
+    assert page.inner_text("article h3") == data["notices"][0]["title"]
+    assert page.inner_text("article time").endswith("05:47 UTC")
+    page.evaluate("document.fonts.ready")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    return weight + len(json.dumps(data["status"]))
 
 
 def check_history_recovery(page):
@@ -470,6 +521,7 @@ def screenshots(page):
                     "outage",
                     "incident",
                     "notices-cached",
+                    "notices-stale",
                     "notices-unavailable",
                     "history-unavailable",
                     "stale",
@@ -484,6 +536,8 @@ def screenshots(page):
                             fail_notices=True,
                             after_read=True,
                         )
+                    elif name == "notices-stale":
+                        weight = stale_notice(page, lang)
                     elif name == "notices-unavailable":
                         weight, _ = render(page, example(), lang, fail_notices=True)
                     elif name == "history-unavailable":

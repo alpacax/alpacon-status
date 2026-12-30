@@ -54,8 +54,8 @@
   src: url(fonts/Pretendard-Regular.subset.88.woff2) format('woff2');
   unicode-range:
     U+AC01, U+AC1D, U+ACB0, U+AE09, U+B0A0, U+B204, U+B2D8, U+B4E0, U+B54C, U+B974, U+BA70, U+BD88,
-    U+C0C8, U+C158, U+C18D, U+C1A1, U+C54A, U+C560, U+C5C8, U+C62C, U+C810, U+D074, U+D3C9, U+D544,
-    U+D588, U+D648, U+D655;
+    U+C0C8, U+C158, U+C18D, U+C1A1, U+C54A, U+C560, U+C5C8, U+C628, U+C62C, U+C810, U+D074, U+D3C9,
+    U+D544, U+D588, U+D648, U+D655;
 }
 @font-face {
   font-family: 'Pretendard Variable';

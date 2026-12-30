@@ -205,3 +205,27 @@ test('unavailable notices cannot support an all-clear or qualify a measured outa
   assert.equal(outage.restUp, false);
   assert.equal(current(null, null, now).title, 'unknown');
 });
+
+test('only notices loaded within five minutes can support the headline', () => {
+  const healthy = parseStatus(feed());
+  const failure = parseStatus(feed({ [ap]: 'down' }));
+  const cutoff = now - 5 * min;
+  for (const loaded of [cutoff + 1, cutoff]) {
+    assert.equal(current(healthy, [], now, loaded).title, 'up');
+    assert.equal(current(failure, [], now, loaded).restUp, true);
+  }
+  const expired = cutoff - 1;
+  assert.equal(current(healthy, [], now, expired).title, 'partial');
+  assert.equal(current(failure, [], now, expired).restUp, false);
+  const window = windowFor(ap);
+  const incident = { type: 'outage', start: now - 10 * min, components: [cmd] };
+  const general = { ...incident, components: [] };
+  const cached = current(failure, [window, incident, general], now, expired);
+  assert.deepEqual(cached.incidents, [incident, general]);
+  assert.deepEqual(cached.upcoming, [window]);
+  assert.equal(cached.title, 'down');
+  assert.deepEqual(cached.down, [ap]);
+  assert.equal(cached.generic, false);
+  assert.equal(current(healthy, [incident], now, expired).title, 'partial');
+  assert.equal(current(null, [general], now, expired).title, 'unknown');
+});

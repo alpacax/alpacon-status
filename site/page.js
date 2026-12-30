@@ -14,6 +14,7 @@ import {
   groups,
   ids,
   DAY,
+  MAX_AGE,
   current,
   historyFor,
   parseStatus,
@@ -39,6 +40,7 @@ let lang = ['en', 'ko'].includes(requested)
     : 'en';
 let status = null,
   notices = null,
+  noticesLoadedAt = null,
   noticeError = false,
   now = Date.now(),
   lastStatus = null,
@@ -106,13 +108,18 @@ function renderNotices(result, t) {
     ]);
   }
   const maintenance = result.upcoming.map((n) => [maintenanceTitle(n), n.body_html]);
-  const key = JSON.stringify([lang, outages, maintenance, noticeError]);
+  let warning = '';
+  if (noticeError || !result.noticesFresh) {
+    warning = t.noticeError;
+    if (noticesLoadedAt !== null) warning += ' ' + t.lastLoaded(dateTime(noticesLoadedAt, lang));
+  }
+  const key = JSON.stringify([lang, outages, maintenance, warning]);
   if (key === noticeKey) return;
   noticeKey = key;
   const container = element('section');
   container.className = 'band notices';
-  if (noticeError) {
-    const line = element('p', t.noticeError);
+  if (warning) {
+    const line = element('p', warning);
     line.className = 'in';
     container.append(line);
   }
@@ -298,7 +305,7 @@ function renderHistory(t) {
 
 function render() {
   const t = copy[lang];
-  const result = current(status, notices, now);
+  const result = current(status, notices, now, noticesLoadedAt);
   renderHeader(result, t);
   renderNotices(result, t);
   renderHistory(t);
@@ -343,7 +350,8 @@ let boundaryTimer;
 function scheduleBoundary() {
   clearTimeout(boundaryTimer);
   const boundaries = (notices ?? []).flatMap((n) => [n.start, n.end]);
-  if (lastStatus) boundaries.push(lastStatus.checked + 300001);
+  if (lastStatus) boundaries.push(lastStatus.checked + MAX_AGE + 1);
+  if (noticesLoadedAt !== null) boundaries.push(noticesLoadedAt + MAX_AGE + 1);
   boundaries.push((Math.floor(now / DAY) + 1) * DAY);
   const delay = Math.min(...boundaries.filter((time) => time > now)) - now;
   if (delay > 70000) return;
@@ -372,7 +380,10 @@ async function refresh() {
   const list = updates.value?.data;
   const parsed = Array.isArray(list) ? list.map(parseNotice) : null;
   noticeError = !parsed || parsed.includes(null);
-  if (!noticeError) notices = parsed;
+  if (!noticeError) {
+    notices = parsed;
+    noticesLoadedAt = now;
+  }
   render();
   scheduleBoundary();
 }

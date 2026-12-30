@@ -6,6 +6,7 @@ export const groups = [
 export const ids = groups.flat();
 export const DAY = 86_400_000;
 const MINUTE = 60_000;
+export const MAX_AGE = 5 * MINUTE;
 
 export function timestamp(value) {
   if (typeof value !== 'string') return NaN;
@@ -93,9 +94,10 @@ function summarize(states) {
   return states.includes('unknown') ? 'partial' : 'up';
 }
 
-export function current(status, lastNotices, now) {
+export function current(status, lastNotices, now, noticesLoadedAt = now) {
   const notices = lastNotices ?? [];
-  const stale = !status || now - status.checked > 5 * MINUTE;
+  const noticesFresh = lastNotices !== null && now - noticesLoadedAt <= MAX_AGE;
+  const stale = !status || now - status.checked > MAX_AGE;
   const incidents = notices.filter((n) => n.type === 'outage').sort((a, b) => a.start - b.start);
   const reported = new Set(incidents.flatMap((n) => n.components));
   const upcoming = notices
@@ -103,12 +105,13 @@ export function current(status, lastNotices, now) {
     .sort((a, b) => a.start - b.start);
   const states = {};
   for (const id of ids) {
-    if (reported.has(id)) {
+    if (noticesFresh && reported.has(id)) {
       states[id] = 'down';
       continue;
     }
     const value = stale ? 'unknown' : status.items[id].state;
-    const planned = upcoming.some((n) => plannedStart(n) <= now && n.components.includes(id));
+    const planned =
+      noticesFresh && upcoming.some((n) => plannedStart(n) <= now && n.components.includes(id));
     states[id] = value === 'down' && planned ? 'planned' : value;
   }
   const regions = groups.map((group) => {
@@ -120,7 +123,7 @@ export function current(status, lastNotices, now) {
     return result;
   });
   const down = ids.filter((id) => states[id] === 'down');
-  const title = incidents.length ? 'down' : summarize(Object.values(states));
+  const title = noticesFresh && incidents.length ? 'down' : summarize(Object.values(states));
   return {
     states,
     regions,
@@ -128,11 +131,12 @@ export function current(status, lastNotices, now) {
     upcoming,
     stale,
     incidents,
+    noticesFresh,
     automatic: down.filter((id) => !reported.has(id)),
-    generic: incidents.some((n) => !n.components.length),
-    title: lastNotices === null && title === 'up' ? 'partial' : title,
+    generic: noticesFresh && incidents.some((n) => !n.components.length),
+    title: !noticesFresh && title === 'up' ? 'partial' : title,
     restUp:
-      lastNotices !== null &&
+      noticesFresh &&
       !incidents.length &&
       down.length > 0 &&
       down.length < ids.length &&
@@ -188,7 +192,7 @@ export function historyFor(id, status, notices, now) {
     .sort(([a], [b]) => a - b);
   const item = status?.items[id];
   const gaps = item ? [...item.unknown] : [];
-  const stale = status && now - status.checked > 5 * MINUTE;
+  const stale = status && now - status.checked > MAX_AGE;
   if (stale) gaps.push([status.checked, now]);
   const days = Array.from({ length: 90 }, (_, i) => {
     const date = today - (89 - i) * DAY;
