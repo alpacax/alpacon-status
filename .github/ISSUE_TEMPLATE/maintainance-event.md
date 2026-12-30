@@ -1,17 +1,13 @@
 ---
-name: Maintenance Event
-about: Schedule a work window
-title: "[Scheduled Maintenance] Site down for Maintenance"
-labels: maintenance
-assignees: ''
-
+name: Planned maintenance
+about: Schedule a maintenance window in UTC
+title: "Planned maintenance: "
 ---
 
 <!--
-start: 2021-08-24T13:00:00.220Z
-end: 2021-08-24T14:00:00.220Z
-expectedDown: google, hacker-news
+start: YYYY-MM-DDThh:mm:ssZ
+end: YYYY-MM-DDThh:mm:ssZ
+components: COMPONENT_ID
 -->
 
-**Additional context**
-Who/what/when/where/why is this maintenance happening
+Describe the maintenance and its impact in English. Replace the placeholders above.
