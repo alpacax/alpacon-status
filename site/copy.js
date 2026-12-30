@@ -112,7 +112,9 @@ export function outageSubject(down, lang) {
   const names = down.map((id) => itemName(id, lang, true));
   const subject = names.length > 2 ? t.several : names.join(lang === 'en' ? ' and ' : ', ');
   if (region === 2) return subject;
-  return lang === 'en' ? subject + ' in ' + t.regions[region] : t.regions[region] + '의 ' + subject;
+  if (lang === 'en') return subject + ' in ' + t.regions[region];
+  const wordJoiner = String.fromCodePoint(0x2060);
+  return t.regions[region] + wordJoiner + '의 ' + subject;
 }
 export function heading({ title, down, generic }, lang) {
   const t = copy[lang];

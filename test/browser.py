@@ -193,6 +193,7 @@ def check(page):
     )
     check_notices(page)
     check_incidents(page)
+    check_korean_outage_wrap(page)
     check_history_recovery(page)
     check_totals(page)
     check_measurement_dates(page)
@@ -207,6 +208,23 @@ def check(page):
     render(page, data)
     page.locator("h1").filter(has_text="Outage:").wait_for(timeout=2500)
     assert "05:30" not in page.inner_text("#announcements")
+
+
+def check_korean_outage_wrap(page):
+    original = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    render(page, example("outage"), "ko")
+    lines = page.locator("h1").evaluate(
+        """heading => {
+            const text = heading.firstChild;
+            const range = document.createRange();
+            range.setStart(text, text.data.indexOf(')'));
+            range.setEnd(text, text.data.indexOf('의') + 1);
+            return range.getBoundingClientRect().height / parseFloat(getComputedStyle(heading).lineHeight);
+        }"""
+    )
+    assert round(lines) == 1, lines
+    page.set_viewport_size(original)
 
 
 def check_incidents(page):
