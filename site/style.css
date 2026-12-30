@@ -190,6 +190,12 @@ h3 {
   color: var(--mut);
   font-size: 15px;
 }
+.measured {
+  display: inline-block;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--mut);
+}
 .row small {
   display: block;
   font-weight: 400;
@@ -283,6 +289,9 @@ footer p {
   .row b,
   .row em {
     text-wrap: balance;
+  }
+  .measured {
+    font-size: 13px;
   }
   .day-controls {
     display: flex;

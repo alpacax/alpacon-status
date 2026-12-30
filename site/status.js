@@ -93,7 +93,8 @@ function summarize(states) {
   return states.includes('unknown') ? 'partial' : 'up';
 }
 
-export function current(status, notices, now) {
+export function current(status, lastNotices, now) {
+  const notices = lastNotices ?? [];
   const stale = !status || now - status.checked > 5 * MINUTE;
   const incidents = notices.filter((n) => n.type === 'outage').sort((a, b) => a.start - b.start);
   const reported = new Set(incidents.flatMap((n) => n.components));
@@ -119,6 +120,7 @@ export function current(status, notices, now) {
     return result;
   });
   const down = ids.filter((id) => states[id] === 'down');
+  const title = incidents.length ? 'down' : summarize(Object.values(states));
   return {
     states,
     regions,
@@ -128,8 +130,9 @@ export function current(status, notices, now) {
     incidents,
     automatic: down.filter((id) => !reported.has(id)),
     generic: incidents.some((n) => !n.components.length),
-    title: incidents.length ? 'down' : summarize(Object.values(states)),
+    title: lastNotices === null && title === 'up' ? 'partial' : title,
     restUp:
+      lastNotices !== null &&
       !incidents.length &&
       down.length > 0 &&
       down.length < ids.length &&

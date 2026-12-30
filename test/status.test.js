@@ -195,3 +195,13 @@ test('history separates planned downtime from unchecked time and dates short his
   assert.equal(row([[now - 2 * min, now]], [], [past]).minutes, 2);
   assert.equal(row([], [], [past]).days.at(-1).state, 'up');
 });
+
+test('unavailable notices cannot support an all-clear or qualify a measured outage', () => {
+  const healthy = parseStatus(feed());
+  assert.equal(current(healthy, null, now).title, 'partial');
+  assert.equal(current(healthy, [], now).title, 'up');
+  const outage = current(parseStatus(feed({ ai: 'down' })), null, now);
+  assert.equal(outage.title, 'down');
+  assert.equal(outage.restUp, false);
+  assert.equal(current(null, null, now).title, 'unknown');
+});
