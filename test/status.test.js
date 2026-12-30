@@ -153,3 +153,45 @@ test('only a complete nonoverlapping history with valid state transitions is tru
   truncated.components.ai.since = iso(now);
   assert.equal(parseStatus(truncated), null);
 });
+
+test('open outage notices override the headline and suppress duplicate checks only', () => {
+  const incident = { type: 'outage', start: now, components: [ap] };
+  const status = parseStatus(feed({ [ap]: 'down', [cmd]: 'down' }));
+  const result = current(status, [incident], now);
+  assert.deepEqual(result.automatic, [cmd]);
+  assert.deepEqual(result.down, [ap, cmd]);
+  assert.equal(result.restUp, false);
+  for (const checks of [parseStatus(feed()), null]) {
+    const named = current(checks, [incident, windowFor(ap)], now);
+    assert.equal(named.title, 'down');
+    assert.equal(named.regions[0], 'outageSome');
+    assert.deepEqual(named.down, [ap]);
+    assert.deepEqual(named.automatic, []);
+    assert.equal(named.restUp, false);
+    assert.deepEqual(historyFor(ap, checks, [incident], now), historyFor(ap, checks, [], now));
+    const general = current(checks, [{ ...incident, components: [] }], now);
+    assert.equal(general.title, 'down');
+    assert.equal(general.generic, true);
+  }
+});
+
+test('history separates planned downtime from unchecked time and dates short histories', () => {
+  const first = today - DAY;
+  const history = row(
+    [[now - 10 * min, now]],
+    [[first, first + 3 * min]],
+    [{ ...windowFor('ai'), created_at: now - 4 * min }],
+    first,
+  );
+  assert.equal(history.minutes, 6);
+  assert.equal(history.planned, 4);
+  assert.equal(history.missing, 3);
+  assert.equal(history.since, first);
+  assert.equal(row().since, null);
+  assert.equal(row([], [[first, today]], [], first).since, today);
+  assert.equal(row([], [], [], today - 89 * DAY).since, null);
+  assert.equal(row([], [], [], today - 88 * DAY).since, today - 88 * DAY);
+  const past = { ...windowFor('ai'), end: now - min, created_at: now };
+  assert.equal(row([[now - 2 * min, now]], [], [past]).minutes, 2);
+  assert.equal(row([], [], [past]).days.at(-1).state, 'up');
+});

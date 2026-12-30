@@ -18,7 +18,7 @@ def example(name="up"):
     return json.loads(Path(f"test/examples/{name}.json").read_text())
 
 
-def render(page, data, lang="en", fail=False, age=0):
+def render(page, data, lang="en", fail=False, age=0, fail_notices=False):
     now = datetime.fromisoformat(data["now"])
     clock = format_datetime(now, usegmt=True)
     page.unroute("**/*")
@@ -41,6 +41,8 @@ def render(page, data, lang="en", fail=False, age=0):
             }
             payload = data["status"]
         elif url == ORIGIN + "/next/notices.json":
+            if fail_notices:
+                return route.abort()
             payload = data["notices"]
         else:
             assert url.startswith(ORIGIN + "/next/"), url
@@ -115,11 +117,17 @@ def check(page):
     render(page, data)
     assert page.inner_text("h1") == "Planned maintenance in progress"
     assert page.locator("article").count() == 2
-    assert page.inner_text("#ap1-commands em") == "No downtime"
+    assert page.inner_text("#ap1-commands em span") == "No downtime since November 1"
+    assert (
+        page.inner_text("#ap1-commands em small") == "Planned maintenance · 21 min down"
+    )
     data["notices"][0]["end"] = data["now"].replace("06:08", "06:06")
     render(page, data)
     assert page.inner_text("h1").startswith("Outage:")
-    assert page.inner_text("#ap1-commands em") == "2 min down"
+    assert page.inner_text("#ap1-commands em span") == "2 min down since November 1"
+    assert (
+        page.inner_text("#ap1-commands em small") == "Planned maintenance · 19 min down"
+    )
     page.locator("#ap1-commands button").last.click()
     assert "19 min down" in page.inner_text("#say")
     data = example()
@@ -131,9 +139,14 @@ def check(page):
     assert page.inner_text("h1") == "We can't check part of Alpacon right now"
     page.locator("#ai button").last.click()
     assert "12 min not checked" in page.inner_text("#say")
+    assert page.inner_text("#ai em small") == "12 min not checked"
     for kwargs in [{"age": 301}, {"fail": True}]:
         render(page, example(), **kwargs)
         assert page.inner_text("h1") == "We can't check Alpacon right now"
+        assert (
+            page.inner_text("#message")
+            == "We can't load our checks, so we don't know Alpacon's current state."
+        )
         assert page.locator("#reg span").all_text_contents() == ["Not checked"] * 3
     data = example()
     data["status"]["started_at"] = data["now"]
@@ -141,11 +154,12 @@ def check(page):
         item["since"] = data["now"]
     render(page, data)
     assert page.locator(".bars .none").count() == 89 * 11
+    assert page.inner_text("#ai em") == "No downtime since January 14"
     data["status"]["components"]["ai"]["down"] = [[data["now"], data["now"]]]
     render(page, data)
-    assert page.inner_text("#ai em") == "Less than 1 min down"
+    assert page.inner_text("#ai em") == "Less than 1 min down since January 14"
     render(page, data, "ko")
-    assert page.inner_text("#ai em") == "1분 미만 중단"
+    assert page.inner_text("#ai em") == "1월 14일부터 1분 미만 중단"
     assert "일부 확인 못 함" in page.inner_text("#key")
     render(page, example("selected"))
     page.locator("#ap1-api button").last.click()
@@ -153,11 +167,94 @@ def check(page):
         "#say"
     )
     check_notices(page)
+    check_incidents(page)
+    check_totals(page)
     data = example("planned")
     data["notices"][0]["end"] = data["now"].replace("08:00.", "08:01.")
     render(page, data)
     page.locator("h1").filter(has_text="Outage:").wait_for(timeout=2500)
     assert "05:30" not in page.inner_text("#announcements")
+
+
+def check_incidents(page):
+    for lang, heading, error in [
+        (
+            "en",
+            "Part of Alpacon isn't working",
+            "We can't load maintenance and outage notices right now.",
+        ),
+        (
+            "ko",
+            "일부 기능에 문제가 있습니다",
+            "지금은 점검과 장애 공지를 불러올 수 없습니다.",
+        ),
+    ]:
+        data = example("incident")
+        notice = data["notices"][0]
+        render(page, data, lang)
+        assert page.inner_text("h1") == heading
+        assert page.inner_text("#message") == ""
+        assert page.inner_text("article h3") == notice["title"]
+        assert "UTC" in page.inner_text("article time")
+        assert "Your servers keep running" in page.inner_text("article p")
+        assert page.locator(".bars .down").count() == 0
+        render(page, data, lang, fail_notices=True)
+        assert page.inner_text("#announcements") == error
+        render(page, data, lang, fail=True)
+        assert page.inner_text("h1") == heading
+    data = example("outage")
+    notice.update(components=["ap1-commands"], title="<b>Test</b>")
+    data["notices"] = [notice]
+    render(page, data)
+    assert page.inner_text("h1") == "Outage: commands in Asia Pacific (AP1)"
+    assert page.inner_text("#message") == ""
+    assert page.locator("article").count() == 1
+    assert page.inner_text("article h3") == "<b>Test</b>"
+    assert page.locator("article b").count() == 0
+    assert page.inner_text("#ap1-commands em") == "21 min down since November 1"
+    notice["components"] = ["ap1-api"]
+    render(page, data)
+    assert page.inner_text("h1") == "Outage: API and commands in Asia Pacific (AP1)"
+    assert page.locator("article").count() == 2
+    assert page.inner_text("#ap1-api em") == "No downtime since November 1"
+    data["notices"] = [{}]
+    render(page, data)
+    assert "can't load maintenance" in page.inner_text("#announcements")
+    assert "since 05:47 UTC" in page.inner_text("article")
+
+
+def check_totals(page):
+    data = example()
+    start = "2026-10-01T00:00:00Z"
+    data["status"]["started_at"] = start
+    for item in data["status"]["components"].values():
+        item["since"] = start
+    for lang, text in [("en", "No downtime"), ("ko", "중단 없음")]:
+        render(page, data, lang)
+        assert page.inner_text("#ai em") == text
+    data = example("planned")
+    data["notices"][0]["created_at"] = "2027-01-14T05:58:00Z"
+    original = page.viewport_size
+    page.set_viewport_size({"width": 390, "height": 844})
+    for lang in ("en", "ko"):
+        render(page, data, lang)
+        assert "05:30" in page.inner_text("#announcements")
+        assert "11" in page.inner_text("#ap1-commands em span")
+        assert "10" in page.inner_text("#ap1-commands em small")
+        assert not page.locator(".day-controls").count()
+        page.locator("#ap1-commands .bars button").last.click()
+        prev, nxt = page.locator(".day-controls button").all()
+        assert all(b.bounding_box()["height"] >= 44 for b in (prev, nxt))
+        assert prev.inner_text() == ("Previous day" if lang == "en" else "이전 날짜")
+        assert nxt.inner_text() == ("Next day" if lang == "en" else "다음 날짜")
+        assert nxt.is_disabled()
+        prev.click()
+        assert "13" in page.inner_text("#say")
+        nxt.click()
+        assert "14" in page.inner_text("#say")
+        page.locator("#ap1-commands .bars button").first.click()
+        assert prev.is_disabled()
+    page.set_viewport_size(original)
 
 
 def check_notices(page):
@@ -172,6 +269,7 @@ def check_notices(page):
                 "user": {"login": login},
                 "number": len(issues) + 1,
                 "state": "open",
+                "created_at": data["notices"][0]["created_at"],
                 "body_html": html,
                 "body": "<!--\nstart: 2027-01-14T05:30:00Z\nend: 2027-01-14T06:30:00Z\ncomponents: ap1-commands\n-->",
             }
@@ -180,7 +278,7 @@ def check_notices(page):
       import {loadNotices} from './scripts/notices.js';
       import {readFileSync} from 'node:fs';
       const issues=JSON.parse(readFileSync(0));
-      const result=await loadNotices(async path=>path.startsWith('issues')?issues:
+      const result=await loadNotices(async path=>path.includes('labels=outage')?[]:path.startsWith('issues')?issues:
         {permission:path.includes('/editor/')?'write':'read'},Date.parse('2027-01-14T06:08:00Z'));
       console.log(JSON.stringify(result));
     """
@@ -209,14 +307,10 @@ def check_without_js(browser):
     page.goto(ORIGIN)
     assert not page.locator("header").is_visible()
     assert page.locator("noscript p").all_inner_texts() == [
-        "This page needs JavaScript. Maintenance notices are also on GitHub.",
-        "이 페이지를 보려면 JavaScript가 필요합니다. 점검 공지는 GitHub에서도 볼 수 있습니다.",
+        "This page needs JavaScript.",
+        "이 페이지를 보려면 JavaScript가 필요합니다.",
     ]
-    for link in page.locator("noscript a").all():
-        assert (
-            link.get_attribute("href")
-            == "https://github.com/alpacax/alpacon-status/issues"
-        )
+    assert page.locator("noscript a").count() == 0
     page.close()
 
 
@@ -228,7 +322,14 @@ def screenshots(page):
             sizes = []
             for theme in ["light", "dark"]:
                 page.emulate_media(color_scheme=theme)
-                for name in ["up", "outage", "stale", "planned", "selected"]:
+                for name in [
+                    "up",
+                    "outage",
+                    "incident",
+                    "stale",
+                    "planned",
+                    "selected",
+                ]:
                     weight, _ = render(page, example(name), lang)
                     if name == "selected":
                         page.locator("#ap1-api button").last.click()

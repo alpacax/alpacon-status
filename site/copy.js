@@ -7,7 +7,7 @@ export const copy = {
     plannedTitle: 'Planned maintenance in progress',
     partialTitle: "We can't check part of Alpacon right now",
     unknownTitle: "We can't check Alpacon right now",
-    unknownLine: "Our checks have stopped, so we don't know Alpacon's current state.",
+    unknownLine: "We can't load our checks, so we don't know Alpacon's current state.",
     rest: 'Everything else is working.',
     checked: 'Last checked',
     history: 'Last 90 days',
@@ -37,6 +37,10 @@ export const copy = {
     none: 'Not measured',
     outageSome: 'Partial outage',
     ongoing: 'Ongoing outage',
+    previous: 'Previous day',
+    next: 'Next day',
+    noticeError: "We can't load maintenance and outage notices right now.",
+    since: (value, date) => value + ' since ' + date,
     zero: 'No downtime',
     duration: (m) => m + ' min down',
     missing: (m) => m + ' min not checked',
@@ -48,7 +52,7 @@ export const copy = {
     plannedTitle: '예정된 점검을 진행하고 있습니다',
     partialTitle: '일부 상태를 확인하지 못하고 있습니다',
     unknownTitle: '지금 상태를 확인하지 못하고 있습니다',
-    unknownLine: '저희 확인 작업이 멈춘 것이며, Alpacon의 상태는 알 수 없습니다.',
+    unknownLine: '저희 확인 결과를 불러오지 못해 Alpacon의 상태를 알 수 없습니다.',
     rest: '다른 기능은 정상입니다.',
     checked: '마지막 확인',
     history: '최근 90일',
@@ -78,6 +82,10 @@ export const copy = {
     none: '측정 전',
     outageSome: '일부 장애',
     ongoing: '진행 중인 장애',
+    previous: '이전 날짜',
+    next: '다음 날짜',
+    noticeError: '지금은 점검과 장애 공지를 불러올 수 없습니다.',
+    since: (value, date) => date + '부터 ' + value,
     note: '공지는 영어로 제공하며, 시각은 UTC입니다.',
     zero: '중단 없음',
     duration: (m) => m + '분 중단',
@@ -104,10 +112,10 @@ export function outageSubject(down, lang) {
   if (region === 2) return subject;
   return lang === 'en' ? subject + ' in ' + t.regions[region] : t.regions[region] + '의 ' + subject;
 }
-export function heading({ title, down }, lang) {
+export function heading({ title, down, generic }, lang) {
   const t = copy[lang];
   if (title !== 'down') return t[title + 'Title'];
-  if (new Set(down.map(regionOf)).size > 1) return t.multiple;
+  if (generic || new Set(down.map(regionOf)).size > 1) return t.multiple;
   const subject = outageSubject(down, lang);
   return lang === 'en' ? 'Outage: ' + subject : subject + '에 장애가 발생했습니다';
 }

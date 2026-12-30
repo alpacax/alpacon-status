@@ -9,11 +9,22 @@ on:
 
 permissions: {}
 concurrency:
-  group: publish-status
+  group: >-
+    publish-status-${{ github.event_name != 'issues' ||
+    contains(github.event.issue.labels.*.name, 'maintenance') ||
+    contains(github.event.issue.labels.*.name, 'outage') ||
+    (github.event.action == 'unlabeled' && (github.event.label.name == 'maintenance' || github.event.label.name == 'outage')) }}
   cancel-in-progress: false
 
 jobs:
   build:
+    if: >-
+      github.event_name != 'issues' ||
+      contains(github.event.issue.labels.*.name, 'maintenance') ||
+      contains(github.event.issue.labels.*.name, 'outage') ||
+      (github.event.action == 'unlabeled' && (github.event.label.name == 'maintenance' || github.event.label.name == 'outage'))
+    outputs:
+      skipped: ${{ steps.notices.outputs.skipped }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -30,7 +41,8 @@ jobs:
       - run: node scripts/build.js "$STATUS_URL"
         env:
           STATUS_URL: ${{ vars.STATUS_URL }}
-      - run: node scripts/notices.js
+      - id: notices
+        run: node scripts/notices.js
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -78,3 +90,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh api --method POST "repos/$GITHUB_REPOSITORY/pages/builds" --silent
+      - name: Report skipped notices
+        if: needs.build.outputs.skipped != '0'
+        run: |
+          echo "::error::Some notices were skipped. Check the build log for issue numbers."
+          exit 1
