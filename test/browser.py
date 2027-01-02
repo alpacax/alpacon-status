@@ -90,6 +90,10 @@ def render(
         region = page.locator("#reg").bounding_box()
         if region:
             assert region["x"] + region["width"] <= pic["x"]
+        band = page.locator(".now").bounding_box()
+        above = pic["y"] - band["y"]
+        below = band["y"] + band["height"] - pic["y"] - pic["height"]
+        assert min(above, below) >= 40 and abs(above - below) < 1, (above, below)
         assert page.evaluate("""() => getComputedStyle(document.querySelector('.face')).fill ===
             getComputedStyle(document.querySelector('.now')).backgroundColor""")
     assert weight < 300000, weight
