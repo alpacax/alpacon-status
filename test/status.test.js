@@ -284,3 +284,27 @@ test('30 and 90 days clip all three totals at the first UTC midnight', () => {
     assert.deepEqual([history.minutes, history.planned, history.missing], expected);
   }
 });
+test("the previous page's record continues five services before the current checks", () => {
+  const raw = feed();
+  raw.started_at = '2026-12-31T01:01:37.523756Z';
+  raw.checked_at = iso(now);
+  for (const item of Object.values(raw.components)) item.since = raw.started_at;
+  const status = parseStatus(raw);
+  const on = (id, day) => {
+    const date = Date.parse(day);
+    return historyFor(id, status, [], now).days.find((d) => d.date === date);
+  };
+  for (const id of ids) {
+    const five = ['ap1-api', 'us1-api', 'console', 'docs', 'website'].includes(id);
+    assert.equal(on(id, '2026-12-01').state, five ? 'up' : 'none', id);
+    assert.equal(on(id, '2026-12-31').state, 'up', id);
+  }
+  assert.equal(on('console', '2026-12-19').state, 'short');
+  assert.equal(historyFor('console', status, [], now).minutes, 7);
+  assert.equal(historyFor('us1-api', status, [], now).minutes, 6);
+  assert.equal(historyFor('docs', status, [], now).minutes, 0);
+  // A record that starts at another moment has nothing to continue from.
+  raw.started_at = '2027-01-01T00:00:00.000000Z';
+  for (const item of Object.values(raw.components)) item.since = raw.started_at;
+  assert.equal(historyFor('console', parseStatus(raw), [], now).days[0].state, 'none');
+});
