@@ -211,6 +211,7 @@ def check(page):
     assert page.inner_text("#say").count("UTC") == 1
     assert page.text_content("#say .sr-only").startswith("Asia Pacific (AP1) API")
     check_resize(page)
+    check_short_outage_coverage(page)
     check_same_minute(page)
     check_notices(page)
     check_incidents(page)
@@ -276,6 +277,50 @@ def check_resize(page):
     page.keyboard.press("Home")
     assert page.inner_text("#say strong") == "December 16 UTC"
     page.set_viewport_size(original)
+
+
+def check_short_outage_coverage(page):
+    data = example()
+    start = "2027-01-13T00:00:00Z"
+    end = "2027-01-13T00:05:00Z"
+    for service, until in [
+        ("ap1-api", "2027-01-13T20:05:00Z"),
+        ("us1-api", "2027-01-14T00:00:00Z"),
+    ]:
+        data["status"]["components"][service].update(
+            since=until, down=[[start, end]], unknown=[[end, until]]
+        )
+    for lang, short, gap, unknown, key in [
+        (
+            "en",
+            "Short outage",
+            "Partly not checked",
+            "Not checked",
+            "Short outage (under 30 min)",
+        ),
+        ("ko", "짧은 장애", "일부 확인 못 함", "확인 못 함", "짧은 장애(30분 미만)"),
+    ]:
+        render(page, data, lang)
+        for service, state, label in [
+            ("ap1-api", "gap", gap),
+            ("us1-api", "unknown", unknown),
+        ]:
+            bar = page.locator(f"#{service} .bars button").nth(-2)
+            assert bar.get_attribute("aria-label").endswith(
+                f": {short}, {label.lower()}"
+            )
+            pattern = page.locator(f"#key .{state}").evaluate(
+                "el => getComputedStyle(el).backgroundImage"
+            )
+            assert "repeating-linear-gradient" in pattern
+            assert pattern in bar.evaluate("el => getComputedStyle(el).backgroundImage")
+        assert page.locator("#key span").all_text_contents() == [
+            "Working" if lang == "en" else "정상",
+            key,
+            gap,
+            unknown,
+            "Not measured" if lang == "en" else "측정 전",
+        ]
 
 
 def check_same_minute(page):

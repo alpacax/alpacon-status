@@ -12,7 +12,7 @@ An outage outside an announced window takes priority over maintenance. A label b
 
 The page shows 90 days including today, or 30 days at widths of 800 pixels or less. The axis, totals and legend cover the visible days. Only states in those days appear in the legend. The first measurement date comes from `started_at` and appears once under the heading until the feed covers the whole period.
 
-A thin horizontal line marks a day before measurements began. A blue bar with a separated orange lower third marks less than 30 minutes of unplanned downtime that day. At 30 minutes the bar turns orange with a gap in the middle. The page adds the intervals before rounding. Totals list unchecked time and planned downtime separately.
+A thin horizontal line marks a day before measurements began. An orange lower third marks less than 30 minutes of unplanned downtime. The top stays blue unless at least a minute went unchecked. In that case, stripes show whether checks confirmed any working time that day. The accessible label and legend include both the short outage and the gap in checks. At 30 minutes of unplanned downtime the bar turns orange with a gap in the middle. The page adds the intervals before rounding. Totals list unchecked time and planned downtime separately.
 
 Select a day to see durations and times for outages, maintenance and gaps in coverage. Intervals within one displayed minute show the time once. Use Tab to reach each row and the arrow keys to move between days. On a phone, use the previous and next buttons. Resizing keeps the selection while the date remains visible.
 

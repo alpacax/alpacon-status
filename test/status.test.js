@@ -241,6 +241,28 @@ test('short outages use the full unrounded day of unplanned downtime', () => {
   assert.equal(row([[now - 49 * min, now]], [], [windowFor('ai')]).days.at(-1).state, 'short');
 });
 
+test('short outages distinguish unchecked time from confirmed working time', () => {
+  const start = today - DAY;
+  for (const [down, missing, state, unchecked] of [
+    [5 * min, 20 * 60 * min, 'short', 'gap'],
+    [2 * min, min, 'short', 'gap'],
+    [2 * min, min - 1, 'short', null],
+    [5 * min, DAY - 5 * min, 'short', 'unknown'],
+    [30 * min, 20 * 60 * min, 'down', null],
+  ]) {
+    const end = start + down;
+    const history = row([[start, end]], [[end, end + missing]]);
+    const day = history.days.at(-2);
+    assert.equal(day.state, state);
+    assert.equal(day.unchecked, unchecked);
+    assert.equal(history.minutes, down / min);
+    assert.equal(history.missing, Math.ceil(missing / min));
+  }
+  const first = now - 3 * min;
+  const partial = row([[first, now - min]], [[now - min, now]], [], first);
+  assert.equal(partial.days.at(-1).unchecked, 'unknown');
+});
+
 test('30 and 90 days clip all three totals at the first UTC midnight', () => {
   const first = today - 29 * DAY;
   const down = [
