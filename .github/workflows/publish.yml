@@ -75,7 +75,7 @@ jobs:
           test -s output/notices.json
           test -s output/CNAME
           touch output/.nojekyll
-          rsync -a --delete --exclude=.git/ output/ pages/
+          rsync -a --checksum --delete --exclude=.git/ output/ pages/
           cd pages
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
