@@ -156,18 +156,16 @@ def check(page):
     assert not page.locator("#us1-api b span").count()
     assert page.locator("article").count() == 2
     assert page.inner_text("#ap1-commands em span") == "No downtime"
-    assert (
-        page.inner_text("#ap1-commands em small") == "Planned maintenance · 21 min down"
-    )
     data["notices"][0]["end"] = data["now"].replace("06:08", "06:06")
     render(page, data)
     assert page.inner_text("h1").startswith("Outage:")
     assert page.inner_text("#ap1-commands em span") == "2 min down"
-    assert (
-        page.inner_text("#ap1-commands em small") == "Planned maintenance · 19 min down"
-    )
+    assert page.inner_text("#ap1-commands em small") == "Planned: 19 min down"
     page.locator("#ap1-commands button").last.click()
     assert "19 min down" in page.inner_text("#say")
+    assert page.locator("#say p span, .row em").evaluate_all(
+        "els => els.every(el => getComputedStyle(el).fontVariantNumeric === 'tabular-nums')"
+    )
     data = example()
     since = data["now"].replace("06:08", "05:56")
     data["status"]["components"]["ai"].update(
@@ -335,6 +333,9 @@ def check_incidents(page):
         )
         assert page.inner_text("#message") == ""
         assert page.inner_text("article h3") == notice["title"]
+        assert page.locator("h1, #notice-title, article h3, article p").evaluate_all(
+            "els => els.every(el => getComputedStyle(el).fontVariantNumeric === 'normal')"
+        )
         assert page.inner_text("article time") == (
             "January 14, 2027, 05:47 UTC" if lang == "en" else "1월 14일 05:47 UTC"
         )
@@ -518,8 +519,18 @@ def check_totals(page):
         render(page, data, lang)
         assert page.inner_text("#ai em") == text
     data = example("planned")
-    data["notices"][0]["created_at"] = "2027-01-14T05:58:00Z"
     original = page.viewport_size
+    for width in (1440, 390):
+        page.set_viewport_size({"width": width, "height": 844})
+        for lang, label in [("en", "Planned: 21 min down"), ("ko", "점검: 21분 중단")]:
+            render(page, data, lang)
+            total = page.locator("#ap1-commands em small")
+            assert total.inner_text() == label
+            assert total.evaluate(
+                """el => el.offsetHeight <= parseFloat(getComputedStyle(el).lineHeight) + 1 &&
+                         el.scrollWidth <= el.clientWidth"""
+            )
+    data["notices"][0]["created_at"] = "2027-01-14T05:58:00Z"
     page.set_viewport_size({"width": 390, "height": 844})
     for lang in ("en", "ko"):
         render(page, data, lang)
@@ -533,7 +544,9 @@ def check_totals(page):
             else ["진행 중 1월 14일 05:30–06:30 UTC", "예정 1월 14일 17:00–18:00 UTC"]
         )
         assert "11" in page.inner_text("#ap1-commands em span")
-        assert "10" in page.inner_text("#ap1-commands em small")
+        assert page.inner_text("#ap1-commands em small") == (
+            "Planned: 10 min down" if lang == "en" else "점검: 10분 중단"
+        )
         assert not page.locator(".day-controls").count()
         page.locator("#ap1-commands .bars button").last.click()
         prev, nxt = page.locator(".day-controls button").all()
