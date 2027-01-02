@@ -84,10 +84,11 @@ test('day priority, clipping and overlapping windows', () => {
   ];
   const { days, minutes } = row([[today - min, today + 3 * min]], [[now - min, now]], windows);
   assert.equal(minutes, 2);
-  assert.equal(days.at(-2).state, 'down');
-  assert.equal(days.at(-1).state, 'down');
+  assert.equal(days.at(-2).state, 'short');
+  assert.equal(days.at(-1).state, 'short');
   assert.deepEqual(days.at(-1).outages, [[today + 2 * min, today + 3 * min]]);
   assert.equal(totals(days.at(-1).planned), 2);
+  assert.equal(totals(days.at(-1).maintenance), 2);
   assert.equal(row([], [[now - min, now]], windows).days.at(-1).state, 'planned');
   assert.equal(row([], [], windows).days.at(-2).state, 'up');
 });
@@ -105,7 +106,7 @@ test('zero duration belongs to exactly one day and uses half-open windows', () =
   const down = [[today, today]];
   const { days, minutes } = row(down);
   assert.equal(days.at(-2).state, 'up');
-  assert.equal(days.at(-1).state, 'down');
+  assert.equal(days.at(-1).state, 'short');
   assert.equal(minutes, 'less');
   assert.equal(row(down, [], [{ ...windowFor('ai'), start: today }]).minutes, 0);
   assert.equal(
@@ -175,7 +176,7 @@ test('open outage notices override the headline and suppress duplicate checks on
   }
 });
 
-test('history separates planned downtime from unchecked time and dates short histories', () => {
+test('history separates planned downtime from unchecked time', () => {
   const first = today - DAY;
   const history = row(
     [[now - 10 * min, now]],
@@ -186,11 +187,6 @@ test('history separates planned downtime from unchecked time and dates short his
   assert.equal(history.minutes, 6);
   assert.equal(history.planned, 4);
   assert.equal(history.missing, 3);
-  assert.equal(history.since, first);
-  assert.equal(row().since, null);
-  assert.equal(row([], [[first, today]], [], first).since, today);
-  assert.equal(row([], [], [], today - 89 * DAY).since, null);
-  assert.equal(row([], [], [], today - 88 * DAY).since, today - 88 * DAY);
   const past = { ...windowFor('ai'), end: now - min, created_at: now };
   assert.equal(row([[now - 2 * min, now]], [], [past]).minutes, 2);
   assert.equal(row([], [], [past]).days.at(-1).state, 'up');
@@ -228,4 +224,41 @@ test('only notices loaded within five minutes can support the headline', () => {
   assert.equal(cached.generic, false);
   assert.equal(current(healthy, [incident], now, expired).title, 'partial');
   assert.equal(current(null, [general], now, expired).title, 'unknown');
+});
+
+test('short outages use the full unrounded day of unplanned downtime', () => {
+  for (const [elapsed, state] of [
+    [29 * min, 'short'],
+    [30 * min - 1, 'short'],
+    [30 * min, 'down'],
+  ]) {
+    const spans = [
+      [today, today + 10 * min],
+      [now - elapsed + 10 * min, now],
+    ];
+    assert.equal(row(spans).days.at(-1).state, state);
+  }
+  assert.equal(row([[now - 49 * min, now]], [], [windowFor('ai')]).days.at(-1).state, 'short');
+});
+
+test('30 and 90 days clip all three totals at the first UTC midnight', () => {
+  const first = today - 29 * DAY;
+  const down = [
+    [first - 2 * min, first + min],
+    [now - 2 * min, now],
+  ];
+  const unknown = [
+    [first - DAY, first - DAY + 3 * min],
+    [today, today + min],
+  ];
+  const windows = [{ components: ['ai'], start: first - min, end: first }];
+  const status = { start: today - 95 * DAY, checked: now, items: { ai: { down, unknown } } };
+  for (const [count, expected] of [
+    [30, [3, 0, 1]],
+    [90, [4, 1, 4]],
+  ]) {
+    const history = historyFor('ai', status, windows, now, count);
+    assert.equal(history.days.length, count);
+    assert.deepEqual([history.minutes, history.planned, history.missing], expected);
+  }
 });

@@ -1,12 +1,20 @@
 # Alpacon status
 
-[Alpacon status](https://status.alpacax.com) shows current availability in Asia Pacific (AP1), the United States (US1) and across all regions. Choose English or Korean, or link directly with `?lang=en` or `?lang=ko`. Times and calendar days use UTC.
+[Alpacon status](https://status.alpacax.com) shows current availability for Asia Pacific (AP1), the United States (US1) and Shared services. Choose English or Korean, or link directly with `?lang=en` or `?lang=ko`. Times and calendar days use UTC.
 
 The page refreshes every minute and when you return to the tab. Missing, invalid or stale checks leave measured availability unknown. If the status feed has never loaded, the page says that history is unavailable. Later failures leave the last measured history visible.
 
 If a notice refresh fails, the page keeps the last notices it read during this visit and shows when it loaded them. The headline uses notices for up to five minutes after a successful load. If the list is older or has never loaded, the page cannot give an all-clear or say that everything else is working.
 
-An outage outside an announced window takes priority over maintenance. Select a day in the last 90 days to see times, downtime and gaps in coverage. Use Tab to reach each row and the arrow keys to move between days. On a phone, select a day and use the previous and next buttons. Totals show the first measured date until all 90 days have measurements. They list unchecked time and planned downtime separately.
+An outage outside an announced window takes priority over maintenance. A label beside a service shows a current outage, downtime during maintenance or a missing check. Automatic notices name the service and show when the outage began. Notice titles and descriptions stay in English. Times and maintenance labels use the page language.
+
+## Reading the history
+
+The page shows 90 days including today, or 30 days at widths of 800 pixels or less. The axis, totals and legend cover the visible days. Only states in those days appear in the legend. The first measurement date comes from `started_at` and appears once under the heading until the feed covers the whole period.
+
+A thin horizontal line marks a day before measurements began. A blue bar with a separated orange lower third marks less than 30 minutes of unplanned downtime that day. At 30 minutes the bar turns orange with a gap in the middle. The page adds the intervals before rounding. Totals list unchecked time and planned downtime separately.
+
+Select a day to see durations and times for outages, maintenance and gaps in coverage. Intervals within one displayed minute show the time once. Use Tab to reach each row and the arrow keys to move between days. On a phone, use the previous and next buttons. Resizing keeps the selection while the date remains visible.
 
 ## Posting notices
 
@@ -24,7 +32,7 @@ components: ai, ap1-api
 -->
 ```
 
-The page generates the heading from the components and times. Only the part of the window after issue creation counts as planned. Close the issue to cancel the window or end it early. Leave the label on completed windows so they remain in history for 91 days.
+The page lists affected regions or services above the times and marks each window **In progress** or **Upcoming**. Only the part of the window after issue creation counts as planned. Close the issue to cancel the window or end it early. Leave the label on completed windows so they remain in history for 91 days.
 
 After maintenance ends, do not extend the window or add services to the issue. That would count past downtime as planned. Post a new notice instead.
 
@@ -41,6 +49,8 @@ components: ap1-commands
 
 An open notice changes the headline and replaces automatic notices for the listed components. Close it when service returns. The notice disappears. Only measurements and announced maintenance affect the bars and totals.
 
+An open notice without components hides the region summary. If it is the only outage and the notice list is fresh, the English headline uses the issue title. The Korean view shows that title below its Korean headline.
+
 ### Component IDs
 
 Use UTC timestamps ending in `Z`. List each affected service once, separated by commas.
@@ -49,7 +59,7 @@ Use UTC timestamps ending in `Z`. List each affected service once, separated by 
 | --- | --- |
 | Asia Pacific | `ap1-api`, `ap1-commands`, `ap1-sessions` |
 | United States | `us1-api`, `us1-commands`, `us1-sessions` |
-| All regions | `console`, `ai`, `packages`, `docs`, `website` |
+| Shared services | `console`, `ai`, `packages`, `docs`, `website` |
 
 ## Local checks
 
