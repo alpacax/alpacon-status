@@ -1,6 +1,6 @@
 # Alpacon status
 
-[Alpacon status](https://status.alpacax.com) shows current availability for Asia Pacific (AP1), the United States (US1) and Shared services. Choose English or Korean, or link directly with `?lang=en` or `?lang=ko`. Times and calendar days use UTC.
+[Alpacon status](https://status.alpacax.com) shows current availability for the United States (US1), Asia Pacific (AP1) and Shared services. Choose English or Korean, or link directly with `?lang=en` or `?lang=ko`. Times and calendar days use UTC.
 
 The page refreshes every minute and when you return to the tab. Missing, invalid or stale checks leave measured availability unknown. If the status feed has never loaded, the page says that history is unavailable. Later failures leave the last measured history visible.
 
@@ -57,8 +57,8 @@ Use UTC timestamps ending in `Z`. List each affected service once, separated by 
 
 | Group | Component IDs |
 | --- | --- |
-| Asia Pacific | `ap1-api`, `ap1-commands`, `ap1-sessions` |
 | United States | `us1-api`, `us1-commands`, `us1-sessions` |
+| Asia Pacific | `ap1-api`, `ap1-commands`, `ap1-sessions` |
 | Shared services | `console`, `ai`, `packages`, `docs`, `website` |
 
 ## Local checks

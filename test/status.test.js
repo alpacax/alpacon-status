@@ -41,7 +41,7 @@ for (const [label, changes, windows, title, region, restUp = false] of [
 ])
   test(label, () => {
     const result = current(parseStatus(feed(changes)), windows, now);
-    assert.deepEqual([result.title, result.regions[0], result.restUp], [title, region, restUp]);
+    assert.deepEqual([result.title, result.regions[1], result.restUp], [title, region, restUp]);
   });
 test('five-minute limit and missing or invalid data', () => {
   const status = parseStatus(feed());
@@ -166,7 +166,7 @@ test('open outage notices override the headline and suppress duplicate checks on
   for (const checks of [parseStatus(feed()), null]) {
     const named = current(checks, [incident, windowFor(ap)], now);
     assert.equal(named.title, 'down');
-    assert.equal(named.regions[0], 'outageSome');
+    assert.equal(named.regions[1], 'outageSome');
     assert.deepEqual(named.down, [ap]);
     assert.deepEqual(named.automatic, []);
     assert.equal(named.restUp, false);
