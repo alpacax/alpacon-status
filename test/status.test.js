@@ -1,5 +1,6 @@
 import { serverTime } from '../site/clock.js';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { current, DAY, historyFor, ids, parseStatus, totals } from '../site/status.js';
 
@@ -307,4 +308,17 @@ test("the previous page's record continues five services before the current chec
   raw.started_at = '2027-01-01T00:00:00.000000Z';
   for (const item of Object.values(raw.components)) item.since = raw.started_at;
   assert.equal(historyFor('console', parseStatus(raw), [], now).days[0].state, 'none');
+});
+test('the bundled fonts cover every Korean letter in the copy', () => {
+  const read = (name) => readFileSync(new URL('../site/' + name, import.meta.url), 'utf8');
+  const covered = new Set(
+    [...read('fonts.css').matchAll(/U\+([0-9A-F]{4})\b/g)].map(([, hex]) =>
+      String.fromCodePoint(parseInt(hex, 16)),
+    ),
+  );
+  const letters = new Set((read('copy.js') + read('index.html')).match(/[가-힣]/g));
+  assert.deepEqual(
+    [...letters].filter((letter) => !covered.has(letter)),
+    [],
+  );
 });
